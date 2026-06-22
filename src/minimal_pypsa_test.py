@@ -313,11 +313,51 @@ if __name__ == '__main__':
 
         return summary_per_scenario
 
+
+    def summarize_all_scenarios(n, casename):
+        objective = n.objective
+
+        summary_per_scenario = summarize_per_scenario(n)
+
+        max_loading = summary_per_scenario['max_loading'].max()
+        number_congested_lines = summary_per_scenario['number_congested_lines'].max()
+        idx_worst = summary_per_scenario['max_loading'].idxmax()
+        max_loaded_line = summary_per_scenario.loc[idx_worst, 'max_loaded_line']
+
+        total_import = n.generators_t.p['Substation_import'].sum()
+        total_export = n.generators_t.p['Substation_export'].sum()
+        total_pv_generation = n.generators_t.p['PV1'].sum()
+
+        summary_all_scenarios = {
+            'casename': casename,
+            'objective': objective,
+            'max_loading': max_loading,
+            'max_loaded_line': max_loaded_line,
+            'number_congested_lines': number_congested_lines,
+            'total_import': total_import,
+            'total_export': -total_export,
+            'total_pv_generation': total_pv_generation,
+        }
+
+        return summary_all_scenarios
+
+
+
+    df_summary_all_scenarios = []
+
     for scenario in scenarios:
         data_case = generate_scenario(scenario, data)
         n = build_network(data_case, config)
         status, condition = n.optimize()
 
         summary_per_scenario = summarize_per_scenario(n)
-        print(f'\n{scenario['name']}')
+        print(f"\n{scenario['name']}")
         print(summary_per_scenario.to_string())
+
+        summary_all_scenarios = summarize_all_scenarios(n, scenario['name'])
+        df_summary_all_scenarios.append(summary_all_scenarios)
+
+
+    df_summary_all_scenarios = pd.DataFrame(df_summary_all_scenarios)
+    print('\nSummary_all_scenarios')
+    print(df_summary_all_scenarios.to_string())
