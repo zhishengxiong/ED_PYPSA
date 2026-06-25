@@ -121,25 +121,3 @@ def load_input_data(T, verbose=True):
     }
 
     return data
-
-
-if __name__ == "__main__":
-    data = load_input_data(T=24)
-
-    print("\nLines:")
-    print(data["lines"].head())
-
-    print("\nLoads:")
-    print(data["loads"].head())
-
-    print("\nGenerators:")
-    print(data["generators"].head())
-
-    print("\nPV generators:")
-    print(data["pv_generators"].head())
-
-    print("\nStorage units:")
-    print(data["storage_units"].head())
-
-    print("\nPrices:")
-    print(data["prices"].head())
