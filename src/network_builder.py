@@ -1,5 +1,42 @@
-import pypsa
 import pandas as pd
+import pypsa
+
+
+def validate_network_inputs(data, config, line_capacity):
+    """Check inputs required to build the PyPSA network."""
+    required_data_keys = [
+        'lines',
+        'generators',
+        'loads',
+        'pv_generators',
+        'storage_units',
+        'prices',
+    ]
+
+    required_config_keys = [
+        'T',
+        'state_time',
+        'num_buses',
+        'substation_capacity',
+        'sell_buy_price_ratio',
+    ]
+
+    for key in required_data_keys:
+        if key not in data:
+            raise KeyError(f"Input data is missing required key: {key}")
+
+    for key in required_config_keys:
+        if key not in config:
+            raise KeyError(f"Config is missing required key: {key}")
+
+    if line_capacity <= 0:
+        raise ValueError("line_capacity must be positive.")
+
+    if config['num_buses'] <= 0:
+        raise ValueError("num_buses must be positive.")
+
+    if config['substation_capacity'] <= 0:
+        raise ValueError("substation_capacity must be positive.")
 
 
 def add_carriers(n):
@@ -11,17 +48,21 @@ def add_carriers(n):
         'grid_import',
         'grid_export',
     ]
+
     for name in carriers:
-        n.add('Carrier',
-              name)
+        n.add(
+            'Carrier',
+            name,
+        )
 
 
 def add_buses(n, num_buses):
     for node in range(num_buses):
-        n.add('Bus',
-              f'bus{node}',
-              carrier='AC'
-              )
+        n.add(
+            'Bus',
+            f'bus{node}',
+            carrier='AC',
+        )
 
 
 def add_lines(n, lines, line_capacity):
@@ -40,7 +81,7 @@ def add_lines(n, lines, line_capacity):
             x=x,
             r=r,
             s_nom=line_capacity,
-            carrier='AC'
+            carrier='AC',
         )
 
 
@@ -63,7 +104,7 @@ def add_generators(n, generators):
             ramp_limit_up=ramp_limit_up,
             ramp_limit_down=ramp_limit_down,
             marginal_cost=marginal_cost,
-            carrier='dispatchable_generator'
+            carrier='dispatchable_generator',
         )
 
 
@@ -78,7 +119,7 @@ def add_loads(n, loads):
             name,
             bus=bus,
             p_set=p_set,
-            carrier='AC'
+            carrier='AC',
         )
 
 
@@ -97,7 +138,7 @@ def add_pv_generators(n, pv):
             p_nom=p_nom,
             p_max_pu=p_max_pu,
             marginal_cost=marginal_cost,
-            carrier='solar'
+            carrier='solar',
         )
 
 
@@ -120,27 +161,33 @@ def add_storage_units(n, ESS):
             state_of_charge_initial=state_of_charge_initial,
             efficiency_store=efficiency_store,
             efficiency_dispatch=efficiency_dispatch,
-            carrier='battery'
+            carrier='battery',
         )
 
 
 def add_substations(n, prices, config):
+    """
+    Model the substations using two generators.
+
+    Substation_import represents electricity purchase from the upstream grid.
+    Substation_export represents electricity sale to the upstream grid using
+    negative generator output.
+    """
     buy_price = pd.Series(prices.values, index=n.snapshots)
+    sell_price = config['sell_buy_price_ratio'] * buy_price
     p_nom = config['substation_capacity']
 
-    # Add grid_import
-    n.add('Generator',
-          'Substation_import',
-          bus='bus0',
-          p_nom=p_nom,
-          p_min_pu=0,
-          p_max_pu=1,
-          marginal_cost=buy_price,
-          carrier='grid_import'
-          )
+    n.add(
+        'Generator',
+        'Substation_import',
+        bus='bus0',
+        p_nom=p_nom,
+        p_min_pu=0,
+        p_max_pu=1,
+        marginal_cost=buy_price,
+        carrier='grid_import',
+    )
 
-    # Add grid_export
-    sell_price = config['sell_buy_price_ratio'] * buy_price
     n.add(
         'Generator',
         'Substation_export',
@@ -149,42 +196,32 @@ def add_substations(n, prices, config):
         p_min_pu=-1,
         p_max_pu=0,
         marginal_cost=sell_price,
-        carrier='grid_export'
+        carrier='grid_export',
     )
 
 
 def build_network(data, config, line_capacity):
-    # 1. Create network
+    """Build a PyPSA network for the network-constrained ED model."""
+    validate_network_inputs(data, config, line_capacity)
+
     n = pypsa.Network()
     add_carriers(n)
 
-    # 2. Set time snapshots
-    n.set_snapshots(pd.date_range(config['state_time'], freq="h", periods=config['T']))
+    snapshots = pd.date_range(
+        config['state_time'],
+        freq='h',
+        periods=config['T'],
+    )
+    n.set_snapshots(snapshots)
 
-    # 3. Add buses
     add_buses(n, config['num_buses'])
-
-    # 4. Add lines
     add_lines(n, data['lines'], line_capacity)
-
-    # 5. Add generators
     add_generators(n, data['generators'])
-
-    # 6. Add loads
     add_loads(n, data['loads'])
-
-    # 7. Add PV generators
     add_pv_generators(n, data['pv_generators'])
-
-    # 8. Add ESS
     add_storage_units(n, data['storage_units'])
-
-    # 9. Add substation
     add_substations(n, data['prices'], config)
 
-    # 10. Network check
     n.consistency_check()
 
     return n
-
-
