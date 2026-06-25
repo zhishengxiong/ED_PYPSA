@@ -3,8 +3,8 @@ import copy
 import pandas as pd
 import pypsa
 
-from load_data import load_input_data
-from network_builder import build_network
+from ed_pypsa.load_data import load_input_data
+from ed_pypsa.network_builder import build_network
 
 
 def run_optimization(n: pypsa.Network) -> pypsa.Network:
@@ -28,11 +28,11 @@ def run_optimization(n: pypsa.Network) -> pypsa.Network:
     """
     status, condition = n.optimize()
 
-    print('Condition:', condition)
-    print('Status:', status)
+    print("Condition:", condition)
+    print("Status:", status)
 
-    if condition != 'optimal':
-        raise RuntimeError(f'Optimization failed: {status}, {condition}')
+    if condition != "optimal":
+        raise RuntimeError(f"Optimization failed: {status}, {condition}")
 
     return n
 
@@ -72,36 +72,26 @@ def summarize_hourly_congestion(line_loading, threshold=0.95):
 
 def summarize_case_results(n, case_name, line_loading, hourly_congestion):
     """Summarize case-level ED and congestion results."""
-    dg_names = n.generators.index[
-        n.generators.carrier == 'dispatchable_generator'
-    ]
-    pv_names = n.generators.index[
-        n.generators.carrier == 'solar'
-    ]
+    dg_names = n.generators.index[n.generators.carrier == "dispatchable_generator"]
+    pv_names = n.generators.index[n.generators.carrier == "solar"]
 
     case_summary = {
-        'case': case_name,
-        'objective': n.objective,
-        'max_line_loading': line_loading.max().max(),
-        'most_loaded_line': line_loading.max().idxmax(),
-        'num_congested_hours': hourly_congestion['has_congestion'].sum(),
-        'worst_congestion_hour': hourly_congestion.loc[
-            hourly_congestion['max_loading'].idxmax(),
-            'snapshot',
+        "case": case_name,
+        "objective": n.objective,
+        "max_line_loading": line_loading.max().max(),
+        "most_loaded_line": line_loading.max().idxmax(),
+        "num_congested_hours": hourly_congestion["has_congestion"].sum(),
+        "worst_congestion_hour": hourly_congestion.loc[
+            hourly_congestion["max_loading"].idxmax(),
+            "snapshot",
         ],
-        'max_num_congested_lines': hourly_congestion[
-            'num_congested_lines'
-        ].max(),
-        'total_import': n.generators_t.p['Substation_import'].sum(),
-        'total_export': -n.generators_t.p['Substation_export'].sum(),
-        'total_DG_generation': n.generators_t.p[dg_names].sum().sum(),
-        'total_PV_generation': n.generators_t.p[pv_names].sum().sum(),
-        'total_ESS_discharge': n.storage_units_t.p.clip(
-            lower=0
-        ).sum().sum(),
-        'total_ESS_charge': -n.storage_units_t.p.clip(
-            upper=0
-        ).sum().sum(),
+        "max_num_congested_lines": hourly_congestion["num_congested_lines"].max(),
+        "total_import": n.generators_t.p["Substation_import"].sum(),
+        "total_export": -n.generators_t.p["Substation_export"].sum(),
+        "total_DG_generation": n.generators_t.p[dg_names].sum().sum(),
+        "total_PV_generation": n.generators_t.p[pv_names].sum().sum(),
+        "total_ESS_discharge": n.storage_units_t.p.clip(lower=0).sum().sum(),
+        "total_ESS_charge": -n.storage_units_t.p.clip(upper=0).sum().sum(),
     }
 
     return case_summary
@@ -110,33 +100,33 @@ def summarize_case_results(n, case_name, line_loading, hourly_congestion):
 def validate_config(config):
     """Validate key configuration parameters."""
     required_keys = [
-        'T',
-        'state_time',
-        'line_capacity',
-        'num_buses',
-        'substation_capacity',
-        'sell_buy_price_ratio',
-        'threshold',
-        'scenarios',
+        "T",
+        "state_time",
+        "line_capacity",
+        "num_buses",
+        "substation_capacity",
+        "sell_buy_price_ratio",
+        "threshold",
+        "scenarios",
     ]
 
     for key in required_keys:
         if key not in config:
             raise KeyError(f"Config is missing required key: {key}")
 
-    if not 0 < config['threshold'] <= 1:
+    if not 0 < config["threshold"] <= 1:
         raise ValueError("threshold must be within (0, 1].")
 
-    if any(capacity <= 0 for capacity in config['line_capacity']):
+    if any(capacity <= 0 for capacity in config["line_capacity"]):
         raise ValueError("All line capacities must be positive.")
 
-    if not config['scenarios']:
+    if not config["scenarios"]:
         raise ValueError("At least one scenario must be provided.")
 
 
 def apply_scenario(data, scenario):
     """Create scenario-specific input data by scaling load and PV."""
-    required_keys = ['load_scale', 'pv_scale']
+    required_keys = ["load_scale", "pv_scale"]
 
     for key in required_keys:
         if key not in scenario:
@@ -144,15 +134,15 @@ def apply_scenario(data, scenario):
 
     data_scenario = copy.deepcopy(data)
 
-    load_scale = scenario['load_scale']
-    pv_scale = scenario['pv_scale']
+    load_scale = scenario["load_scale"]
+    pv_scale = scenario["pv_scale"]
 
-    data_scenario['loads']['p_set'] = data_scenario['loads']['p_set'].apply(
+    data_scenario["loads"]["p_set"] = data_scenario["loads"]["p_set"].apply(
         lambda p: [value * load_scale for value in p]
     )
 
-    data_scenario['pv_generators']['p_nom'] = (
-        data_scenario['pv_generators']['p_nom'] * pv_scale
+    data_scenario["pv_generators"]["p_nom"] = (
+        data_scenario["pv_generators"]["p_nom"] * pv_scale
     )
 
     return data_scenario
@@ -162,10 +152,10 @@ def run_cases(data, config):
     """Run ED among all scenarios and line-capacity cases."""
     summaries = []
 
-    for scenario in config['scenarios']:
+    for scenario in config["scenarios"]:
         data_scenario = apply_scenario(data, scenario)
 
-        for line_capacity in config['line_capacity']:
+        for line_capacity in config["line_capacity"]:
             case_name = f"{scenario['name']}_line_capacity={line_capacity}"
 
             print(f"\nRunning case: {case_name}")
@@ -179,10 +169,10 @@ def run_cases(data, config):
             # Analyze hourly congestion
             hourly_congestion = summarize_hourly_congestion(
                 line_loading,
-                threshold=config['threshold'],
+                threshold=config["threshold"],
             )
 
-            print(f'\nHourly congestion: {case_name}')
+            print(f"\nHourly congestion: {case_name}")
             print(hourly_congestion.to_string(index=False))
 
             # Collect case-level summary
@@ -202,46 +192,42 @@ def run_cases(data, config):
 def main():
     """Run the network-constrained ED workflow with PyPSA."""
     config = {
-        'T': 24,
-        'state_time': '2026-06-19',
-        'line_capacity': [5000, 5500],
-        'num_buses': 33,
-        'substation_capacity': 5000,
-        'sell_buy_price_ratio': 0.8,
-        'threshold': 0.95,
-
-        'scenarios': [
+        "T": 24,
+        "state_time": "2026-06-19",
+        "line_capacity": [5000, 5500],
+        "num_buses": 33,
+        "substation_capacity": 5000,
+        "sell_buy_price_ratio": 0.8,
+        "threshold": 0.95,
+        "scenarios": [
+            {"name": "base", "load_scale": 1.0, "pv_scale": 1.0},
             {
-                'name': 'base',
-                'load_scale': 1.0,
-                'pv_scale': 1.0
+                "name": "high_load",
+                "load_scale": 1.2,
+                "pv_scale": 1.0,
             },
             {
-                'name': 'high_load',
-                'load_scale': 1.2,
-                'pv_scale': 1.0,
+                "name": "high_pv",
+                "load_scale": 1.0,
+                "pv_scale": 1.2,
             },
             {
-                'name': 'high_pv',
-                'load_scale': 1.0,
-                'pv_scale': 1.2,
+                "name": "high_load_pv",
+                "load_scale": 1.2,
+                "pv_scale": 1.2,
             },
-            {'name': 'high_load_pv',
-             'load_scale': 1.2,
-             'pv_scale': 1.2,
-             },
-        ]
+        ],
     }
 
     validate_config(config)
 
-    data = load_input_data(config['T'])
+    data = load_input_data(config["T"])
 
     summaries_df = run_cases(data, config)
 
-    print('\nCase comparison summary:')
+    print("\nCase comparison summary:")
     print(summaries_df.to_string(index=False))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -25,9 +25,7 @@ def validate_time_horizon(T, raw_demand, raw_pv_profile, raw_prices):
         )
 
     if T > len(raw_prices):
-        raise ValueError(
-            f"T={T} exceeds available price time steps: {len(raw_prices)}"
-        )
+        raise ValueError(f"T={T} exceeds available price time steps: {len(raw_prices)}")
 
 
 def load_input_data(
@@ -42,7 +40,7 @@ def load_input_data(
     The default input network is IEEE33. Other test systems, such as IEEE69,
     can be loaded by changing ieee_file_name.
     """
-    project_root = Path(__file__).resolve().parents[1]
+    project_root = Path(__file__).resolve().parents[2]
     data_dir = project_root / "data"
 
     ieee_file = data_dir / ieee_file_name
@@ -84,10 +82,7 @@ def load_input_data(
     lines["bus0"] = "bus" + lines["from_node"].astype(str)
     lines["bus1"] = "bus" + lines["to_node"].astype(str)
     lines["name"] = (
-        "line"
-        + lines["from_node"].astype(str)
-        + "_"
-        + lines["to_node"].astype(str)
+        "line" + lines["from_node"].astype(str) + "_" + lines["to_node"].astype(str)
     )
     lines["r"] = raw_lines["R"].astype(float)
     lines["x"] = raw_lines["X"].astype(float)
@@ -115,9 +110,7 @@ def load_input_data(
     generators["node"] = raw_generators["Node"].astype(int)
     generators["bus"] = "bus" + generators["node"].astype(str)
     generators["p_nom"] = raw_generators["Pmax"].astype(float)
-    generators["p_min_pu"] = (
-        raw_generators["Pmin"].astype(float) / generators["p_nom"]
-    )
+    generators["p_min_pu"] = raw_generators["Pmin"].astype(float) / generators["p_nom"]
     generators["ramp_limit_up"] = (
         raw_generators["RU"].astype(float) / generators["p_nom"]
     )
@@ -140,9 +133,7 @@ def load_input_data(
     pv_generators["name"] = "PV" + pv_generators["id"].astype(str)
     pv_generators["bus"] = "bus" + pv_generators["node"].astype(str)
     pv_generators["p_nom"] = pv_max
-    pv_generators["p_max_pu"] = [
-        pv_profile.values / pv_max
-    ] * len(pv_generators)
+    pv_generators["p_max_pu"] = [pv_profile.values / pv_max] * len(pv_generators)
     pv_generators["marginal_cost"] = 0.0
 
     storage_units = pd.DataFrame()
