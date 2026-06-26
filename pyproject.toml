@@ -1,0 +1,27 @@
+[project]
+name = "ed-pypsa"
+version = "0.1.0"
+description = "A PyPSA-based economic dispatch demo project."
+requires-python = ">=3.12"
+dependencies = [
+    "pypsa",
+    "pandas",
+    "numpy",
+    "openpyxl",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
