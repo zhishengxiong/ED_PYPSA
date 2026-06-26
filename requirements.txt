@@ -1,6 +1,0 @@
-pypsa
-pandas
-numpy
-openpyxl
-pytest
-ruff
